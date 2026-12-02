@@ -5,8 +5,8 @@
 -- Format: YEAR, MONTH, DAY, HOUR, MINUTE, SECOND
 -- ============================================================
 local EXPIRY_YEAR   = 2026
-local EXPIRY_MONTH  = 11
-local EXPIRY_DAY    = 22
+local EXPIRY_MONTH  = 12
+local EXPIRY_DAY    = 7
 local EXPIRY_HOUR   = 23
 local EXPIRY_MINUTE = 59
 local EXPIRY_SECOND = 59
@@ -894,17 +894,6 @@ _G.GTLMODConfig = _G.GTLMODConfig or {
     wallhackng = false, 
     Accuracy = false,
     BlackSky = false,
-
-    -- 🎬 CINEMATIC VISION (sirf visual, koi gameplay change nahi)
-    CineVision = false,
-    CinePreset = 0,
-    CineExposure = 0,
-    CineSaturation = 0,
-    CineContrast = 0,
-    CineVignette = 0,
-    CineGrain = 0,
-    CineFringe = 0,
-    CineBloom = 0,
     
     AimTouchEnable = false,
     AimTouchHipIgKnock = true,
@@ -926,17 +915,6 @@ _G.GTLMODConfig = _G.GTLMODConfig or {
     AimTouchSniperVisCheck = true,
 
     ModSkin = false,
-}
-
--- 🎬 CINEMATIC VISION presets — sirf visual toning (koi gameplay asar nahi)
--- 0 = NONE (custom), 1..5 = ready-made looks
-_G.GTLMODCinePresets = _G.GTLMODCinePresets or {
-    [0] = { name = "NONE",        exposure = 0,   saturation = 0,  contrast = 0,  vignette = 0,  grain = 0,  fringe = 0,  bloom = 0,  tint = { 1.00, 1.00, 1.00 } },
-    [1] = { name = "GOLDEN HOUR", exposure = 6,   saturation = 14, contrast = 6,  vignette = 25, grain = 6,  fringe = 0,  bloom = 12, tint = { 1.12, 1.02, 0.88 } },
-    [2] = { name = "BLUE NIGHT",  exposure = -20, saturation = -8, contrast = 12, vignette = 35, grain = 10, fringe = 0,  bloom = 16, tint = { 0.84, 0.94, 1.16 } },
-    [3] = { name = "NEON DREAM",  exposure = 6,   saturation = 38, contrast = 14, vignette = 28, grain = 8,  fringe = 35, bloom = 48, tint = { 1.08, 0.94, 1.18 } },
-    [4] = { name = "CINEMA",      exposure = -4,  saturation = 8,  contrast = 18, vignette = 45, grain = 14, fringe = 8,  bloom = 22, tint = { 1.06, 1.00, 0.96 } },
-    [5] = { name = "ANIME POP",   exposure = 8,   saturation = 55, contrast = 22, vignette = 12, grain = 0,  fringe = 10, bloom = 30, tint = { 1.04, 1.04, 1.04 } },
 }
 
 _G.GTLMODState = _G.GTLMODState or { 
@@ -1111,25 +1089,13 @@ _G.LastConfigSaveStr = ""
 _G.SaveModSettings = function()
     pcall(function()
         local data = "return {\nGTLMODConfig = {\n"
-        local function ser(v)
-            local tv = type(v)
-            if tv == "boolean" or tv == "number" then return tostring(v) end
-            if tv == "string" then return string.format("%q", v) end
-            return nil
-        end
         for k, v in pairs(_G.GTLMODConfig or {}) do
-            local sv = ser(v)
-            if sv then
-                data = data .. "  [\"" .. tostring(k) .. "\"] = " .. sv .. ",\n"
-            end
+            data = data .. "  [\"" .. tostring(k) .. "\"] = " .. tostring(v) .. ",\n"
         end
         data = data .. "},\nCustomTextData = {\n"
         if _G.GTLMODState and _G.GTLMODState.CustomTextData then
             for k, v in pairs(_G.GTLMODState.CustomTextData) do
-                local sv = ser(v)
-                if sv then
-                    data = data .. "  [\"" .. tostring(k) .. "\"] = " .. sv .. ",\n"
-                end
+                data = data .. "  [\"" .. tostring(k) .. "\"] = " .. tostring(v) .. ",\n"
             end
         end
         data = data .. "}\n}"
@@ -1163,8 +1129,7 @@ _G.LoadModSettings = function()
         end
 
         if content then
-            local loader = loadstring or load
-            local func = loader(content)
+            local func = load(content)
             if func then
                 local savedData = func()
                 if savedData and type(savedData) == "table" then
@@ -1962,73 +1927,6 @@ function _G.InitModMenuTab()
             { Key = "ModMenu_WallColor", UI = AliasMap.Switcher, Text = "WALLHACK + COLOR", GetFunc = function() return _G.GTLMODConfig.wallhackng end, SetFunc = function(c,v) _G.GTLMODConfig.wallhackng = v; _G.GTLMODConfig.ColorBodyV2 = v return true end },
             { Key = "ModMenu_BlackSky", UI = AliasMap.Switcher, Text = "BLACK SKY", GetFunc = function() return _G.GTLMODConfig.BlackSky end, SetFunc = function(c,v) _G.GTLMODConfig.BlackSky = v return true end },
             { Key = "ModMenu_RemoveFog", UI = AliasMap.Switcher, Text = "REMOVE FOG", GetFunc = function() return _G.GTLMODConfig.RemoveFog end, SetFunc = function(c,v) _G.GTLMODConfig.RemoveFog = v return true end },
-
-            -- 🎬 CINEMATIC VISION (sirf visual look — koi gameplay change nahi)
-            { Key = "ModMenu_Cine_Ex", UI = AliasMap.TitleSwitcher, Text = "🎬 CINEMATIC VISION", ExpandIndex = 0,
-              GetFunc = function() return _G.GTLMODConfig.CineVision end,
-              SetFunc = function(c, v)
-                  _G.GTLMODConfig.CineVision = v
-                  _G.GTLMODState.CineHash = nil
-                  if v then NotifyMod("🎬 CINEMATIC VISION: ON")
-                  else NotifyMod("🎬 CINEMATIC VISION: OFF") end
-                  return true
-              end },
-            { Key = "ModMenu_Cine_Preset", UI = AliasMap.Slider, Text = "   PRESET (0-5)", ExpandHandle = "ModMenu_Cine_Ex", MinValue = 0, MaxValue = 5, min = 0, max = 5,
-              GetFunc = function() return math.floor((_G.GTLMODConfig.CinePreset or 0) + 0.5) end,
-              SetFunc = function(c, v)
-                  local p = math.floor(v + 0.5)
-                  if p < 0 then p = 0 elseif p > 5 then p = 5 end
-                  _G.GTLMODConfig.CinePreset = p
-                  local pr = _G.GTLMODCinePresets and _G.GTLMODCinePresets[p]
-                  if pr then
-                      _G.GTLMODConfig.CineExposure   = pr.exposure
-                      _G.GTLMODConfig.CineSaturation = pr.saturation
-                      _G.GTLMODConfig.CineContrast   = pr.contrast
-                      _G.GTLMODConfig.CineVignette   = pr.vignette
-                      _G.GTLMODConfig.CineGrain      = pr.grain
-                      _G.GTLMODConfig.CineFringe     = pr.fringe
-                      _G.GTLMODConfig.CineBloom      = pr.bloom
-                      NotifyMod("🎬 " .. tostring(pr.name))
-                  end
-                  _G.GTLMODState.CineHash = nil
-                  return true
-              end },
-            { Key = "ModMenu_Cine_Exposure", UI = AliasMap.Slider, Text = "   EXPOSURE (0-200)", ExpandHandle = "ModMenu_Cine_Ex", MinValue = 0, MaxValue = 200, min = 0, max = 200,
-              GetFunc = function() return math.floor((_G.GTLMODConfig.CineExposure or 0) + 100 + 0.5) end,
-              SetFunc = function(c, v) _G.GTLMODConfig.CineExposure = math.floor(v + 0.5) - 100; _G.GTLMODState.CineHash = nil; return true end },
-            { Key = "ModMenu_Cine_Saturation", UI = AliasMap.Slider, Text = "   SATURATION (0-200)", ExpandHandle = "ModMenu_Cine_Ex", MinValue = 0, MaxValue = 200, min = 0, max = 200,
-              GetFunc = function() return math.floor((_G.GTLMODConfig.CineSaturation or 0) + 100 + 0.5) end,
-              SetFunc = function(c, v) _G.GTLMODConfig.CineSaturation = math.floor(v + 0.5) - 100; _G.GTLMODState.CineHash = nil; return true end },
-            { Key = "ModMenu_Cine_Contrast", UI = AliasMap.Slider, Text = "   CONTRAST (0-200)", ExpandHandle = "ModMenu_Cine_Ex", MinValue = 0, MaxValue = 200, min = 0, max = 200,
-              GetFunc = function() return math.floor((_G.GTLMODConfig.CineContrast or 0) + 100 + 0.5) end,
-              SetFunc = function(c, v) _G.GTLMODConfig.CineContrast = math.floor(v + 0.5) - 100; _G.GTLMODState.CineHash = nil; return true end },
-            { Key = "ModMenu_Cine_Vignette", UI = AliasMap.Slider, Text = "   VIGNETTE (0-100)", ExpandHandle = "ModMenu_Cine_Ex", MinValue = 0, MaxValue = 100, min = 0, max = 100,
-              GetFunc = function() return math.floor((_G.GTLMODConfig.CineVignette or 0) + 0.5) end,
-              SetFunc = function(c, v) _G.GTLMODConfig.CineVignette = math.floor(v + 0.5); _G.GTLMODState.CineHash = nil; return true end },
-            { Key = "ModMenu_Cine_Grain", UI = AliasMap.Slider, Text = "   FILM GRAIN (0-100)", ExpandHandle = "ModMenu_Cine_Ex", MinValue = 0, MaxValue = 100, min = 0, max = 100,
-              GetFunc = function() return math.floor((_G.GTLMODConfig.CineGrain or 0) + 0.5) end,
-              SetFunc = function(c, v) _G.GTLMODConfig.CineGrain = math.floor(v + 0.5); _G.GTLMODState.CineHash = nil; return true end },
-            { Key = "ModMenu_Cine_Fringe", UI = AliasMap.Slider, Text = "   CHROMA ABERR. (0-100)", ExpandHandle = "ModMenu_Cine_Ex", MinValue = 0, MaxValue = 100, min = 0, max = 100,
-              GetFunc = function() return math.floor((_G.GTLMODConfig.CineFringe or 0) + 0.5) end,
-              SetFunc = function(c, v) _G.GTLMODConfig.CineFringe = math.floor(v + 0.5); _G.GTLMODState.CineHash = nil; return true end },
-            { Key = "ModMenu_Cine_Bloom", UI = AliasMap.Slider, Text = "   BLOOM GLOW (0-200)", ExpandHandle = "ModMenu_Cine_Ex", MinValue = 0, MaxValue = 200, min = 0, max = 200,
-              GetFunc = function() return math.floor((_G.GTLMODConfig.CineBloom or 0) + 0.5) end,
-              SetFunc = function(c, v) _G.GTLMODConfig.CineBloom = math.floor(v + 0.5); _G.GTLMODState.CineHash = nil; return true end },
-            { Key = "ModMenu_Cine_Reset", UI = AliasMap.Switcher, Text = "   ↺ RESET TO NORMAL", ExpandHandle = "ModMenu_Cine_Ex",
-              GetFunc = function() return false end,
-              SetFunc = function(c, v)
-                  _G.GTLMODConfig.CinePreset     = 0
-                  _G.GTLMODConfig.CineExposure   = 0
-                  _G.GTLMODConfig.CineSaturation = 0
-                  _G.GTLMODConfig.CineContrast   = 0
-                  _G.GTLMODConfig.CineVignette   = 0
-                  _G.GTLMODConfig.CineGrain      = 0
-                  _G.GTLMODConfig.CineFringe     = 0
-                  _G.GTLMODConfig.CineBloom      = 0
-                  _G.GTLMODState.CineHash = nil
-                  NotifyMod("🎬 CINEMATIC VISION: RESET")
-                  return true
-              end },
         }
 -- ==================== 🎯 200X HEADSHOT (SECTION) ====================
 local StackHeadshot200x = {
@@ -2754,8 +2652,7 @@ _G.AimTouch = function()
         elseif boneIdx == 4 then selBoneName = "pelvis" end
 
         for i, target in ipairs(enemies) do
-            repeat
-            if not slua.isValid(target) then break end
+            if not slua.isValid(target) then goto continue end
             
             pcall(function()
                 if slua.isValid(target.Mesh) then
@@ -2763,14 +2660,14 @@ _G.AimTouch = function()
                 end
             end)
             
-            if igKnock and target.HealthStatus == 1 then break end
+            if igKnock and target.HealthStatus == 1 then goto continue end
             
             if igBot then
                 local tIsBot = false
                 if target.bIsAI == true or target.IsAI == true then tIsBot = true end
                 local pState = target.PlayerState
                 if slua.isValid(pState) and (pState.bIsABot or pState.bIsBot) then tIsBot = true end
-                if tIsBot then break end
+                if tIsBot then goto continue end
             end
             
             if useVisCheck then
@@ -2782,7 +2679,7 @@ _G.AimTouch = function()
                     pcall(function() if pc:LineOfSightTo(target) then isHidden = false end end)
                     _G.AimTouchVisCache[tId] = { hidden = isHidden, time = curTime }
                 end
-                if _G.AimTouchVisCache[tId].hidden then break end
+                if _G.AimTouchVisCache[tId].hidden then goto continue end
             end
             
             local tPos = target:GetBonePos(selBoneName, {X=0, Y=0, Z=0})
@@ -2801,17 +2698,17 @@ _G.AimTouch = function()
                     end
                 end
             end
-            if not tPos or (tPos.X == 0 and tPos.Y == 0 and tPos.Z == 0) then break end
+            if not tPos or (tPos.X == 0 and tPos.Y == 0 and tPos.Z == 0) then goto continue end
             
             local screen = FVector2D()
             local success = pc:ProjectWorldLocationToScreen(tPos, screen, false)
-            if not success or screen.X <= 0 or screen.Y <= 0 then break end
+            if not success or screen.X <= 0 or screen.Y <= 0 then goto continue end
             
             local dx = screen.X - centerX
             local dy = screen.Y - centerY
             local distScreen = math.sqrt(dx*dx + dy*dy)
             
-            if distScreen > FOV_RADIUS then break end
+            if distScreen > FOV_RADIUS then goto continue end
             
             local currentScore = distScreen
             if prioMode == 2 then currentScore = player:GetDistanceTo(target)
@@ -2828,7 +2725,7 @@ _G.AimTouch = function()
                 bestTarget = target
             end
             
-            until true
+            ::continue::
         end
         
         if not slua.isValid(bestTarget) then return end
@@ -3343,13 +3240,6 @@ end
         end
     end)
 
-    -- 🎬 CINEMATIC VISION (visual only)
-    pcall(function()
-        if _G.GTLMODApplyCinematicVision then
-            _G.GTLMODApplyCinematicVision(localPlayer)
-        end
-    end)
-
     pcall(function()
         local weapon = nil
         pcall(function()
@@ -3805,47 +3695,20 @@ end
                         end)
                     end
 
-                    -- ==========================================================
-                    -- STRICT CHICKEN / EGG ESP (EXCLUDE PLAYERS & BOTS)
-                    -- ==========================================================
-                    pcall(function()
-                        local hud = Cached_MyHUD
-                        if not (Valid(hud) and hud.AddDebugText) then return end
-                        
-                        -- Ensure target is NOT a player / character
-                        local isPlayer = false
-                        if enemy.PlayerKey or enemy.PlayerState or enemy.Controller or enemy.bIsAI then
-                            isPlayer = true
-                        end
-                        if isPlayer then return end
-
-                        local actorName = ""
+                    if _G.GTLMODConfig.EspDistance then
                         pcall(function()
-                            if type(Game) == "table" and type(Game.GetObjName) == "function" then
-                                actorName = Game:GetObjName(enemy) or ""
-                            elseif type(enemy.GetName) == "function" then
-                                actorName = enemy:GetName() or ""
-                            end
-                        end)
+                            local hud = Cached_MyHUD
+                            if not (Valid(hud) and hud.AddDebugText) then return end
+                            if distM > 400 then return end
 
-                        local isChickenOrEgg = false
-                        if actorName ~= "" then
-                            local lowerName = string.lower(actorName)
-                            if string.find(lowerName, "chicken") or string.find(lowerName, "egg") or string.find(lowerName, "chick") or string.find(lowerName, "chicko") or string.find(lowerName, "pet") then
-                                isChickenOrEgg = true
-                            end
-                        end
-
-                        if isChickenOrEgg then
                             local distMeters = math.floor(distM + 0.5)
-                            local eggLabel = string.format("🥚 [LUCKY EGG] -> %.0fm", distMeters)
-                            local eggColor = {R=255, G=215, B=0, A=255}
+                            local rangeColor = {R=255, G=255, B=255, A=255}
 
-                            hud:AddDebugText(eggLabel, enemy, 0.3, 
-                                             {X=0, Y=0, Z=150}, {X=0, Y=0, Z=150}, 
-                                             eggColor, true, false, true, nil, 1.2, true)
-                        end
-                    end)
+                            hud:AddDebugText(string.format("%.0fm", distMeters), enemy, 0.3,
+                                             {X=15, Y=15, Z=-15}, {X=15, Y=15, Z=-15},
+                                             rangeColor, true, false, true, nil, 0.9, true)
+                        end)
+                    end
 
                     if _G.GTLMODConfig.EspName and not _G.GTLMODConfig.EspVipPro then
                         pcall(function()
@@ -3976,185 +3839,6 @@ end
             end)
         end
     end)
-end
-
--- ============================================================
--- 🎬 CINEMATIC VISION
--- Camera ke post-process settings se colour grade / vignette /
--- grain / chroma / bloom. Yeh sirf LOOK badalta hai — damage,
--- aim, visibility ya gameplay par koi asar nahi.
--- ============================================================
-local CINE_LC = nil
-pcall(function() CINE_LC = import("LinearColor") end)
-
-local function CineClamp(v, lo, hi)
-    if type(v) ~= "number" then return lo end
-    if v ~= v then return lo end          -- NaN guard
-    if v < lo then return lo end
-    if v > hi then return hi end
-    return v
-end
-
-local function CineNum(key, def, lo, hi)
-    local v = _G.GTLMODConfig and _G.GTLMODConfig[key]
-    if type(v) ~= "number" then v = def end
-    return CineClamp(v, lo, hi)
-end
-
-local function CineGetCam(player)
-    if not player then return nil end
-    local ok, valid = pcall(function() return slua.isValid(player) end)
-    if not (ok and valid) then return nil end
-
-    local cam = nil
-    pcall(function() cam = player.ThirdPersonCameraComponent end)
-    if not cam then pcall(function() cam = player.FirstPersonCameraComponent end) end
-    if not cam then return nil end
-
-    local cok, cvalid = pcall(function() return slua.isValid(cam) end)
-    if cok and cvalid then return cam end
-    return nil
-end
-
--- Preset + slider values ko camera post-process par lagata hai.
--- Sirf tab chalta hai jab value badle (lag-free).
-_G.GTLMODApplyCinematicVision = function(player)
-    local st  = _G.GTLMODState
-    local cfg = _G.GTLMODConfig
-    if not st or not cfg then return end
-    st.CineOrig = st.CineOrig or {}
-
-    local preset = math.floor(CineNum("CinePreset", 0, 0, 5) + 0.5)
-    local exp    = CineNum("CineExposure",   0, -100, 100)
-    local sat    = CineNum("CineSaturation", 0, -100, 100)
-    local con    = CineNum("CineContrast",   0, -100, 100)
-    local vig    = CineNum("CineVignette",   0, 0, 100)
-    local grain  = CineNum("CineGrain",      0, 0, 100)
-    local fringe = CineNum("CineFringe",     0, 0, 100)
-    local bloom  = CineNum("CineBloom",      0, 0, 200)
-
-    local active = (cfg.CineVision == true)
-    local armed  = active and ((exp ~= 0) or (sat ~= 0) or (con ~= 0) or
-                               (vig > 0) or (grain > 0) or (fringe > 0) or (bloom > 0))
-
-    local hash = string.format("%s|%d|%d|%d|%d|%d|%d|%d|%d",
-        tostring(active), preset, exp, sat, con, vig, grain, fringe, bloom)
-
-    local cam = CineGetCam(player)
-    local camKey = cam and tostring(cam) or "none"
-
-    if st.CineHash == hash and st.CineCamKey == camKey then return end
-    st.CineHash   = hash
-    st.CineCamKey = camKey
-    st.CineActive = armed
-
-    if not cam then return end
-
-    local pps = nil
-    pcall(function() pps = cam.PostProcessSettings end)
-    if not pps then return end
-
-    -- ------------------------- restore -------------------------
-    if not armed then
-        local has = false
-        for _ in pairs(st.CineOrig) do has = true break end
-        if has then
-            pcall(function()
-                for k, v in pairs(st.CineOrig) do
-                    pcall(function() pps[k] = v end)
-                end
-                cam.PostProcessSettings = pps
-                if st.CineBlendOrig ~= nil then
-                    cam.PostProcessBlendWeight = st.CineBlendOrig
-                end
-            end)
-            st.CineOrig = {}
-            st.CineBlendOrig = nil
-        end
-        return
-    end
-
-    -- -------------------------- apply --------------------------
-    local pr   = _G.GTLMODCinePresets and _G.GTLMODCinePresets[preset]
-    local tint = (pr and pr.tint) or { 1.0, 1.0, 1.0 }
-
-    local ppKeys = {
-        "ColorSaturation", "ColorGain", "ColorContrast",
-        "VignetteIntensity", "FilmGrainIntensity",
-        "SceneFringeIntensity", "BloomIntensity", "AutoExposureBias",
-        "bOverride_ColorSaturation", "bOverride_ColorGain", "bOverride_ColorContrast",
-        "bOverride_VignetteIntensity", "bOverride_FilmGrainIntensity",
-        "bOverride_SceneFringeIntensity", "bOverride_BloomIntensity",
-        "bOverride_AutoExposureBias",
-    }
-    for i = 1, #ppKeys do
-        local k = ppKeys[i]
-        if st.CineOrig[k] == nil then
-            local v = nil
-            pcall(function() v = pps[k] end)
-            if v ~= nil then st.CineOrig[k] = v end
-        end
-    end
-    if st.CineBlendOrig == nil then
-        local bw = nil
-        pcall(function() bw = cam.PostProcessBlendWeight end)
-        if type(bw) == "number" then st.CineBlendOrig = bw end
-    end
-
-    pcall(function()
-        pps.bOverride_ColorSaturation      = true
-        pps.bOverride_ColorGain            = true
-        pps.bOverride_ColorContrast        = true
-        pps.bOverride_VignetteIntensity    = true
-        pps.bOverride_FilmGrainIntensity   = true
-        pps.bOverride_SceneFringeIntensity = true
-        pps.bOverride_BloomIntensity       = true
-        pps.bOverride_AutoExposureBias     = true
-    end)
-
-    local satM    = 1 + sat / 100
-    local conM    = 1 + con / 200
-    local vigV    = vig / 100
-    local grainV  = grain / 100
-    local fringeV = fringe / 40
-    local bloomV  = bloom / 100
-
-    local function SetVec(key, r, g, b)
-        local done = false
-        if CINE_LC then
-            done = pcall(function() pps[key] = CINE_LC(r, g, b, 1.0) end)
-        end
-        if not done then
-            pcall(function() pps[key] = { X = r, Y = g, Z = b, W = 1.0 } end)
-        end
-    end
-
-    SetVec("ColorSaturation", satM, satM, satM)
-    SetVec("ColorContrast",   conM, conM, conM)
-    SetVec("ColorGain",       tint[1], tint[2], tint[3])
-
-    pcall(function() pps.VignetteIntensity    = vigV    end)
-    pcall(function() pps.FilmGrainIntensity   = grainV  end)
-    pcall(function() pps.SceneFringeIntensity = fringeV end)
-    pcall(function() pps.BloomIntensity       = bloomV  end)
-    pcall(function() pps.AutoExposureBias     = exp / 25 end)
-
-    local wrote = pcall(function() cam.PostProcessSettings = pps end)
-
-    if st.CineBlendOrig ~= nil then
-        pcall(function() cam.PostProcessBlendWeight = 1.0 end)
-    end
-
-    -- Agar camera PP write na ho paye to engine cvar fallback
-    if not wrote then
-        pcall(function()
-            local lsg = require("client.slua.logic.setting.logic_setting_graphics")
-            local gi = lsg and lsg.GetGameInstance and lsg.GetGameInstance()
-            if gi then
-                gi:ExecuteCMD("r.ExposureOffset", tostring(exp / 100))
-            end
-        end)
-    end
 end
 
 _G.GTLMODState.LoopToken = (_G.GTLMODState.LoopToken or 0) + 1 
