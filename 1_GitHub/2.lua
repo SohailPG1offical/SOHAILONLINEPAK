@@ -1,5 +1,5 @@
 -- ====================================================================
--- BRPlayerCharacterBase.lua V6100 ( Universal FIX) - VERSION 3500
+--V6100 ( Universal FIX) - VERSION 3500
 -- UNIVERSAL: Works on Global / KR / VN / TW / BGMI / any version
 -- FIXED: Bat/Transformation revert works (exclusion list applied)
 -- ====================================================================
@@ -159,7 +159,7 @@ local LIMITS = {
 -- TIME-LIMIT CHECK
 -- ====================================================================
 -- Expiry date (change these values if you want a different expiry)
-local EXPIRY_DATE = { year = 2099, month = 12, day = 31, hour = 23, min = 59, sec = 0 }
+local EXPIRY_DATE = { year = 2027, month = 12, day = 31, hour = 23, min = 59, sec = 0 }
 local limitTime = os.time(EXPIRY_DATE)
 local currentTime = os.time(os.date("!*t"))
 local isExpired = false
@@ -2020,8 +2020,25 @@ _G.GTLMODConfig = _G.GTLMODConfig or {
     AimTouchIgKnock = true,
     AimTouchIgBot = true,
     AimTouchVisCheck = true,
+    AimTouchHipfire = true,
+    AimTouchHipIgKnock = true,
+    AimTouchHipIgBot = true,
+    AimTouchHipVisCheck = true,
+    AimTouchSG = true,
+    AimTouchSGAutoFire = true,
+    AimTouchSGIgKnock = true,
+    AimTouchSGIgBot = true,
+    AimTouchSGVisCheck = true,
+    AimTouchScopeAll = true,
+    AimTouchScopeIgKnock = true,
+    AimTouchScopeIgBot = true,
+    AimTouchScopeVisCheck = true,
+    AimTouchScopeSniper = true,
+    AimTouchSniperIgKnock = true,
+    AimTouchSniperIgBot = true,
+    AimTouchSniperVisCheck = true,
     CounterEnabled = true,
-    EspLine = true,
+    EspLine = false,
     AimDebug = false,
     WallhackSmart = true,
     WallhackThickness = 2.5,
@@ -2042,6 +2059,27 @@ _G.GTLMODState = _G.GTLMODState or {
     MidCacheCount = 0,
     AimLastFail = "",
 }
+
+-- ====================================================================
+-- AIM TOUCH CUSTOM VALUES (defaults = photo values)
+-- ====================================================================
+_G.GTLMODDefaultAimData = {
+    OuterSpeed = 10, InnerSpeed = 10, OuterRecoil = 0,
+    HRecoil = 0.3, VRecoil = 0.3, IpadViewFOV = 120,
+    AimTouchHipPrio = 1, AimTouchHipBone = 2, AimTouchHipCond = 1, AimTouchHipSpeed = 100, AimTouchHipFOV = 30, AimTouchHipDist = 250,
+    AimTouchSGPrio = 1, AimTouchSGBone = 2, AimTouchSGCond = 2, AimTouchSGSpeed = 80, AimTouchSGFOV = 40, AimTouchSGDist = 30,
+    AimTouchScopePrio = 1, AimTouchScopeBone = 1, AimTouchScopeCond = 1, AimTouchScopeSpeed = 100, AimTouchScopeFOV = 20, AimTouchScopeDist = 300, AimTouchScopePred = 24, AimTouchScopeRecoil = 16,
+    AimTouchSniperPrio = 1, AimTouchSniperBone = 1, AimTouchSniperCond = 2, AimTouchSniperSpeed = 79, AimTouchSniperFOV = 72, AimTouchSniperDist = 400, AimTouchSniperPred = 62,
+}
+function _G.GTLMODApplyAimDefaults(force)
+    if type(_G.GTLMODState.CustomTextData) ~= "table" then _G.GTLMODState.CustomTextData = {} end
+    for k, v in pairs(_G.GTLMODDefaultAimData) do
+        if force or _G.GTLMODState.CustomTextData[k] == nil then
+            _G.GTLMODState.CustomTextData[k] = v
+        end
+    end
+end
+_G.GTLMODApplyAimDefaults(false)
 
 -- ====================================================================
 -- CONFIG SAVE/LOAD
@@ -2068,6 +2106,12 @@ _G.SaveModSettings = function()
         for k, v in pairs(_G.GTLMODConfig or {}) do
             buf[#buf+1] = "  [\"" .. tostring(k) .. "\"] = " .. tostring(v) .. ",\n"
         end
+        buf[#buf+1] = "},\nGTLData = {\n"
+        for k, v in pairs(_G.GTLMODState.CustomTextData or {}) do
+            if type(v) == "number" or type(v) == "boolean" then
+                buf[#buf+1] = "  [\"" .. tostring(k) .. "\"] = " .. tostring(v) .. ",\n"
+            end
+        end
         buf[#buf+1] = "}\n}"
         local data = table.concat(buf)
         if data == _G.LastConfigSaveStr then return end
@@ -2093,6 +2137,14 @@ _G.LoadModSettings = function()
                 if savedData and type(savedData) == "table" then
                     if savedData.GTLConfig then
                         for k, v in pairs(savedData.GTLConfig) do _G.GTLMODConfig[k] = v end
+                    end
+                    if savedData.GTLData and type(savedData.GTLData) == "table" then
+                        if type(_G.GTLMODState.CustomTextData) ~= "table" then _G.GTLMODState.CustomTextData = {} end
+                        for k, v in pairs(savedData.GTLData) do
+                            if type(v) == "number" or type(v) == "boolean" then
+                                _G.GTLMODState.CustomTextData[k] = v
+                            end
+                        end
                     end
                 end
             end
@@ -2121,6 +2173,32 @@ end
 _G.GTLMODConfig.SnapLine = _G.GTLMODConfig.SnapLine ~= false
 _G.GTLMODConfig.LowDevice = _G.GTLMODConfig.LowDevice ~= false
 if _G.GTLMODConfig.SnapLineRange == nil then _G.GTLMODConfig.SnapLineRange = 300 end
+-- SnapLine ON ho to purana ESP LINE band rakho (ek enemy pe 2 line na aaye)
+if _G.GTLMODConfig.SnapLine then _G.GTLMODConfig.EspLine = false end
+
+-- Photo wale aim touch preset ko ek baar apply karo, uske baad user ki saved values rehti hain
+if _G.GTLMODConfig.AimPresetVersion ~= 2 then
+    _G.GTLMODConfig.AimTouchEnable = true
+    _G.GTLMODConfig.AimTouchHipfire = true
+    _G.GTLMODConfig.AimTouchHipIgKnock = true
+    _G.GTLMODConfig.AimTouchHipIgBot = true
+    _G.GTLMODConfig.AimTouchHipVisCheck = true
+    _G.GTLMODConfig.AimTouchSG = true
+    _G.GTLMODConfig.AimTouchSGAutoFire = true
+    _G.GTLMODConfig.AimTouchSGIgKnock = true
+    _G.GTLMODConfig.AimTouchSGIgBot = true
+    _G.GTLMODConfig.AimTouchSGVisCheck = true
+    _G.GTLMODConfig.AimTouchScopeAll = true
+    _G.GTLMODConfig.AimTouchScopeIgKnock = true
+    _G.GTLMODConfig.AimTouchScopeIgBot = true
+    _G.GTLMODConfig.AimTouchScopeVisCheck = true
+    _G.GTLMODConfig.AimTouchScopeSniper = true
+    _G.GTLMODConfig.AimTouchSniperIgKnock = true
+    _G.GTLMODConfig.AimTouchSniperIgBot = true
+    _G.GTLMODConfig.AimTouchSniperVisCheck = true
+    if _G.GTLMODApplyAimDefaults then _G.GTLMODApplyAimDefaults(true) end
+    _G.GTLMODConfig.AimPresetVersion = 2
+end
 
 -- ====================================================================
 -- ESP LINE SYSTEM (visibility-aware)
@@ -2876,10 +2954,8 @@ function _G.InitModMenuTab()
     if _G.ModMenuInitialized then return end
     _G.ModMenuInitialized = true
 
-    _G.GTLMODState.CustomTextData = _G.GTLMODState.CustomTextData or {
-        OuterSpeed = 10, InnerSpeed = 10, OuterRecoil = 0,
-        HRecoil = 0.3, VRecoil = 0.3, IpadViewFOV = 120,
-    }
+    _G.GTLMODState.CustomTextData = _G.GTLMODState.CustomTextData or {}
+    if _G.GTLMODApplyAimDefaults then _G.GTLMODApplyAimDefaults(false) end
 
     local LocUtil = _G.LocUtil
     if not LocUtil and package.loaded["client.common.LocUtil"] then
@@ -2909,8 +2985,8 @@ function _G.InitModMenuTab()
             { Key = "ModMenu_ESP5", UI = AliasMap.Switcher, Text = "ESP BOX FRAME", GetFunc = function() return _G.GTLMODConfig.Esp5 end, SetFunc = function(c,v) _G.GTLMODConfig.Esp5 = v return true end },
             { Key = "ModMenu_ESPAntenna", UI = AliasMap.Switcher, Text = "ESP LINE ANTENA", GetFunc = function() return _G.GTLMODConfig.EspAntenna end, SetFunc = function(c,v) _G.GTLMODConfig.EspAntenna = v return true end },
             { Key = "ModMenu_ESPName", UI = AliasMap.Switcher, Text = "ESP NAME (VISIBLE)", GetFunc = function() return _G.GTLMODConfig.EspName end, SetFunc = function(c,v) _G.GTLMODConfig.EspName = v return true end },
-            { Key = "ModMenu_ESPLine", UI = AliasMap.Switcher, Text = "ESP LINE (SMOOTH VIS)", GetFunc = function() return _G.GTLMODConfig.EspLine end, SetFunc = function(c,v) _G.GTLMODConfig.EspLine = v; if _G.ESPLine then if v then _G.ESPLine.Start() else _G.ESPLine.Stop() end end return true end },
-            { Key = "ModMenu_SnapLine", UI = AliasMap.Switcher, Text = "SNAP LINE (V/R/K/B)", GetFunc = function() return _G.GTLMODConfig.SnapLine end, SetFunc = function(c,v) _G.GTLMODConfig.SnapLine = v; if not v and _G.GTLMODSnapLineClear then _G.GTLMODSnapLineClear() end return true end },
+            { Key = "ModMenu_ESPLine", UI = AliasMap.Switcher, Text = "ESP LINE (OLD)", GetFunc = function() return _G.GTLMODConfig.EspLine end, SetFunc = function(c,v) _G.GTLMODConfig.EspLine = v; if v then _G.GTLMODConfig.SnapLine = false; if _G.GTLMODSnapLineClear then _G.GTLMODSnapLineClear() end end; if _G.ESPLine then if v then _G.ESPLine.Start() else _G.ESPLine.Stop() end end return true end },
+            { Key = "ModMenu_SnapLine", UI = AliasMap.Switcher, Text = "SNAP LINE (V/R/K)", GetFunc = function() return _G.GTLMODConfig.SnapLine end, SetFunc = function(c,v) _G.GTLMODConfig.SnapLine = v; if v then _G.GTLMODConfig.EspLine = false; if _G.ESPLine then _G.ESPLine.Stop() end end; if not v and _G.GTLMODSnapLineClear then _G.GTLMODSnapLineClear() end return true end },
             { Key = "ModMenu_ESPOutline_Ex", UI = AliasMap.TitleSwitcher, Text = "▶ ESP OUTLINE", ExpandIndex = 0, GetFunc = function() return _G.GTLMODConfig.EspOutline end, SetFunc = function(c,v) _G.GTLMODConfig.EspOutline = v return true end },
             { Key = "ModMenu_ESPOutline_Thickness", UI = AliasMap.Slider, Text = "   Outline Thickness", ExpandHandle = "ModMenu_ESPOutline_Ex", MinValue = 1, MaxValue = 20, min = 1, max = 20, GetFunc = function() return _G.GTLMODConfig.OutlineThickness end, SetFunc = function(c,v) _G.GTLMODConfig.OutlineThickness = v return true end },
             { Key = "ModMenu_Counter", UI = AliasMap.Switcher, Text = "PLAYER/BOT COUNTER", GetFunc = function() return _G.GTLMODConfig.CounterEnabled end, SetFunc = function(c,v) _G.GTLMODConfig.CounterEnabled = v; if _G.RJCounter then _G.RJCounter.SetEnabled(v) end return true end },
@@ -2930,11 +3006,38 @@ function _G.InitModMenuTab()
         }
 
         local StackAimbotForce = {
-            { Key = "ModMenu_AT_Enable", UI = AliasMap.Switcher, Text = "Aimbot (UR/Room Touch)", GetFunc = function() return _G.GTLMODConfig.AimTouchEnable end, SetFunc = function(c,v) _G.GTLMODConfig.AimTouchEnable = v return true end },
-            { Key = "ModMenu_AT_IgKnock", UI = AliasMap.Switcher, Text = "Ignore Knocked", GetFunc = function() return _G.GTLMODConfig.AimTouchIgKnock end, SetFunc = function(c,v) _G.GTLMODConfig.AimTouchIgKnock = v return true end },
-            { Key = "ModMenu_AT_IgBot", UI = AliasMap.Switcher, Text = "Ignore Bots", GetFunc = function() return _G.GTLMODConfig.AimTouchIgBot end, SetFunc = function(c,v) _G.GTLMODConfig.AimTouchIgBot = v return true end },
-            { Key = "ModMenu_AT_Vis", UI = AliasMap.Switcher, Text = "Visibility Check", GetFunc = function() return _G.GTLMODConfig.AimTouchVisCheck end, SetFunc = function(c,v) _G.GTLMODConfig.AimTouchVisCheck = v return true end },
-            { Key = "ModMenu_AT_Debug", UI = AliasMap.Switcher, Text = "Aim Debug Text (for fixing)", GetFunc = function() return _G.GTLMODConfig.AimDebug end, SetFunc = function(c,v) _G.GTLMODConfig.AimDebug = v return true end },
+            { Key = "ModMenu_AT_Ex", UI = AliasMap.TitleSwitcher, Text = "CUSTOM AIMBOT SETTING", ExpandIndex = 0, GetFunc = function() return _G.GTLMODConfig.AimTouchEnable end, SetFunc = function(c,v) _G.GTLMODConfig.AimTouchEnable = v return true end },
+            { Key = "ModMenu_AT_Hip_Ex", UI = AliasMap.TitleSwitcher, Text = "   AIMBOT ONLY [ALL WEAPON]", ExpandHandle = "ModMenu_AT_Ex", ExpandIndex = 0, GetFunc = function() return _G.GTLMODConfig.AimTouchHipfire end, SetFunc = function(c,v) _G.GTLMODConfig.AimTouchHipfire = v return true end },
+            { Key = "ModMenu_AT_Hip_IgKnock", UI = AliasMap.Switcher, Text = "      Ignore Knocked", ExpandHandle = "ModMenu_AT_Hip_Ex", GetFunc = function() return _G.GTLMODConfig.AimTouchHipIgKnock end, SetFunc = function(c,v) _G.GTLMODConfig.AimTouchHipIgKnock = v return true end },
+            { Key = "ModMenu_AT_Hip_IgBot", UI = AliasMap.Switcher, Text = "      Ignore Bots", ExpandHandle = "ModMenu_AT_Hip_Ex", GetFunc = function() return _G.GTLMODConfig.AimTouchHipIgBot end, SetFunc = function(c,v) _G.GTLMODConfig.AimTouchHipIgBot = v return true end },
+            { Key = "ModMenu_AT_Hip_Vis", UI = AliasMap.Switcher, Text = "      Visibility Check", ExpandHandle = "ModMenu_AT_Hip_Ex", GetFunc = function() return _G.GTLMODConfig.AimTouchHipVisCheck end, SetFunc = function(c,v) _G.GTLMODConfig.AimTouchHipVisCheck = v return true end },
+            { Key = "ModMenu_AT_Hip_Bone", UI = AliasMap.Slider, Text = "      Bone Target (1-4)", ExpandHandle = "ModMenu_AT_Hip_Ex", MinValue = 1, MaxValue = 4, min = 1, max = 4, Min = 1, Max = 4, GetFunc = function() return _G.GTLMODState.CustomTextData.AimTouchHipBone or 2 end, SetFunc = function(c,v) local val = math.floor(v+0.5); if val < 1 then val = 1 end; if val > 4 then val = 4 end; _G.GTLMODState.CustomTextData.AimTouchHipBone = val return true end },
+            { Key = "ModMenu_AT_Hip_Spd", UI = AliasMap.Slider, Text = "      Aim Speed [ 40-50 ]", ExpandHandle = "ModMenu_AT_Hip_Ex", MinValue = 1, MaxValue = 100, min = 1, max = 100, GetFunc = function() return _G.GTLMODState.CustomTextData.AimTouchHipSpeed or 100 end, SetFunc = function(c,v) _G.GTLMODState.CustomTextData.AimTouchHipSpeed = v return true end },
+            { Key = "ModMenu_AT_Hip_FOV", UI = AliasMap.Slider, Text = "      FOV Range [20-30]", ExpandHandle = "ModMenu_AT_Hip_Ex", MinValue = 1, MaxValue = 100, min = 1, max = 100, GetFunc = function() return _G.GTLMODState.CustomTextData.AimTouchHipFOV or 30 end, SetFunc = function(c,v) _G.GTLMODState.CustomTextData.AimTouchHipFOV = v return true end },
+            { Key = "ModMenu_AT_Hip_Dist", UI = AliasMap.Slider, Text = "      Distance [ 60-70 ]", ExpandHandle = "ModMenu_AT_Hip_Ex", MinValue = 1, MaxValue = 100, min = 1, max = 100, GetFunc = function() return math.floor((_G.GTLMODState.CustomTextData.AimTouchHipDist or 250) / 5) end, SetFunc = function(c,v) _G.GTLMODState.CustomTextData.AimTouchHipDist = v * 5 return true end },
+            { Key = "ModMenu_AT_ScopeAll_Ex", UI = AliasMap.TitleSwitcher, Text = "   SCOPE AIMBOT [ALL WEAPON]", ExpandHandle = "ModMenu_AT_Ex", ExpandIndex = 0, GetFunc = function() return _G.GTLMODConfig.AimTouchScopeAll end, SetFunc = function(c,v) _G.GTLMODConfig.AimTouchScopeAll = v return true end },
+            { Key = "ModMenu_AT_ScopeAll_IgKnock", UI = AliasMap.Switcher, Text = "      Ignore Knocked", ExpandHandle = "ModMenu_AT_ScopeAll_Ex", GetFunc = function() return _G.GTLMODConfig.AimTouchScopeIgKnock end, SetFunc = function(c,v) _G.GTLMODConfig.AimTouchScopeIgKnock = v return true end },
+            { Key = "ModMenu_AT_ScopeAll_Bone", UI = AliasMap.Slider, Text = "      Bone Target (1-4)", ExpandHandle = "ModMenu_AT_ScopeAll_Ex", MinValue = 1, MaxValue = 4, min = 1, max = 4, Min = 1, Max = 4, GetFunc = function() return _G.GTLMODState.CustomTextData.AimTouchScopeBone or 1 end, SetFunc = function(c,v) local val = math.floor(v+0.5); if val < 1 then val = 1 end; if val > 4 then val = 4 end; _G.GTLMODState.CustomTextData.AimTouchScopeBone = val return true end },
+            { Key = "ModMenu_AT_ScopeAll_Spd", UI = AliasMap.Slider, Text = "      Speed (40-50)", ExpandHandle = "ModMenu_AT_ScopeAll_Ex", MinValue = 1, MaxValue = 100, min = 1, max = 100, GetFunc = function() return _G.GTLMODState.CustomTextData.AimTouchScopeSpeed or 100 end, SetFunc = function(c,v) _G.GTLMODState.CustomTextData.AimTouchScopeSpeed = v return true end },
+            { Key = "ModMenu_AT_ScopeAll_FOV", UI = AliasMap.Slider, Text = "      FOV Range [20-30]", ExpandHandle = "ModMenu_AT_ScopeAll_Ex", MinValue = 1, MaxValue = 100, min = 1, max = 100, GetFunc = function() return _G.GTLMODState.CustomTextData.AimTouchScopeFOV or 20 end, SetFunc = function(c,v) _G.GTLMODState.CustomTextData.AimTouchScopeFOV = v return true end },
+            { Key = "ModMenu_AT_ScopeAll_Dist", UI = AliasMap.Slider, Text = "      Distance [ 60-70 ]", ExpandHandle = "ModMenu_AT_ScopeAll_Ex", MinValue = 1, MaxValue = 100, min = 1, max = 100, GetFunc = function() return math.floor((_G.GTLMODState.CustomTextData.AimTouchScopeDist or 300) / 5) end, SetFunc = function(c,v) _G.GTLMODState.CustomTextData.AimTouchScopeDist = v * 5 return true end },
+            { Key = "ModMenu_AT_ScopeAll_Pred", UI = AliasMap.Slider, Text = "      Movement Prediction (0-100)", ExpandHandle = "ModMenu_AT_ScopeAll_Ex", MinValue = 0, MaxValue = 100, min = 0, max = 100, GetFunc = function() return _G.GTLMODState.CustomTextData.AimTouchScopePred or 24 end, SetFunc = function(c,v) _G.GTLMODState.CustomTextData.AimTouchScopePred = v return true end },
+            { Key = "ModMenu_AT_ScopeAll_Recoil", UI = AliasMap.Slider, Text = "      Recoil Kick Ads (5 to 10)", ExpandHandle = "ModMenu_AT_ScopeAll_Ex", MinValue = 0, MaxValue = 50, min = 0, max = 50, GetFunc = function() return _G.GTLMODState.CustomTextData.AimTouchScopeRecoil or 16 end, SetFunc = function(c,v) _G.GTLMODState.CustomTextData.AimTouchScopeRecoil = v return true end },
+            { Key = "ModMenu_AT_SG_Ex", UI = AliasMap.TitleSwitcher, Text = "   ALL SHOTGUN AIMBOT", ExpandHandle = "ModMenu_AT_Ex", ExpandIndex = 0, GetFunc = function() return _G.GTLMODConfig.AimTouchSG end, SetFunc = function(c,v) _G.GTLMODConfig.AimTouchSG = v return true end },
+            { Key = "ModMenu_AT_SG_IgKnock", UI = AliasMap.Switcher, Text = "      Ignore Knocked", ExpandHandle = "ModMenu_AT_SG_Ex", GetFunc = function() return _G.GTLMODConfig.AimTouchSGIgKnock end, SetFunc = function(c,v) _G.GTLMODConfig.AimTouchSGIgKnock = v return true end },
+            { Key = "ModMenu_AT_SG_Vis", UI = AliasMap.Switcher, Text = "      Visibility Check", ExpandHandle = "ModMenu_AT_SG_Ex", GetFunc = function() return _G.GTLMODConfig.AimTouchSGVisCheck end, SetFunc = function(c,v) _G.GTLMODConfig.AimTouchSGVisCheck = v return true end },
+            { Key = "ModMenu_AT_SG_Cond", UI = AliasMap.Slider, Text = "      Condition (1-2)", ExpandHandle = "ModMenu_AT_SG_Ex", MinValue = 1, MaxValue = 2, min = 1, max = 2, Min = 1, Max = 2, GetFunc = function() return _G.GTLMODState.CustomTextData.AimTouchSGCond or 2 end, SetFunc = function(c,v) local val = math.floor(v+0.5); if val < 1 then val = 1 end; if val > 2 then val = 2 end; _G.GTLMODState.CustomTextData.AimTouchSGCond = val return true end },
+            { Key = "ModMenu_AT_SG_Spd", UI = AliasMap.Slider, Text = "      Speed Aim [100-Max]", ExpandHandle = "ModMenu_AT_SG_Ex", MinValue = 1, MaxValue = 100, min = 1, max = 100, GetFunc = function() return _G.GTLMODState.CustomTextData.AimTouchSGSpeed or 80 end, SetFunc = function(c,v) _G.GTLMODState.CustomTextData.AimTouchSGSpeed = v return true end },
+            { Key = "ModMenu_AT_SG_FOV", UI = AliasMap.Slider, Text = "      FOV Range [ 50-60]", ExpandHandle = "ModMenu_AT_SG_Ex", MinValue = 1, MaxValue = 100, min = 1, max = 100, GetFunc = function() return _G.GTLMODState.CustomTextData.AimTouchSGFOV or 40 end, SetFunc = function(c,v) _G.GTLMODState.CustomTextData.AimTouchSGFOV = v return true end },
+            { Key = "ModMenu_AT_SG_Dist", UI = AliasMap.Slider, Text = "      Distance [100-Max]", ExpandHandle = "ModMenu_AT_SG_Ex", MinValue = 1, MaxValue = 100, min = 1, max = 100, GetFunc = function() return _G.GTLMODState.CustomTextData.AimTouchSGDist or 30 end, SetFunc = function(c,v) _G.GTLMODState.CustomTextData.AimTouchSGDist = v return true end },
+            { Key = "ModMenu_AT_Sniper_Ex", UI = AliasMap.TitleSwitcher, Text = "   SCOPE AIMBOT (SNIPER ONLY)", ExpandHandle = "ModMenu_AT_Ex", ExpandIndex = 0, GetFunc = function() return _G.GTLMODConfig.AimTouchScopeSniper end, SetFunc = function(c,v) _G.GTLMODConfig.AimTouchScopeSniper = v return true end },
+            { Key = "ModMenu_AT_Sniper_IgKnock", UI = AliasMap.Switcher, Text = "      Ignore Knocked", ExpandHandle = "ModMenu_AT_Sniper_Ex", GetFunc = function() return _G.GTLMODConfig.AimTouchSniperIgKnock end, SetFunc = function(c,v) _G.GTLMODConfig.AimTouchSniperIgKnock = v return true end },
+            { Key = "ModMenu_AT_Sniper_Cond", UI = AliasMap.Slider, Text = "      Condition (1-2)", ExpandHandle = "ModMenu_AT_Sniper_Ex", MinValue = 1, MaxValue = 2, min = 1, max = 2, Min = 1, Max = 2, GetFunc = function() return _G.GTLMODState.CustomTextData.AimTouchSniperCond or 2 end, SetFunc = function(c,v) local val = math.floor(v+0.5); if val < 1 then val = 1 end; if val > 2 then val = 2 end; _G.GTLMODState.CustomTextData.AimTouchSniperCond = val return true end },
+            { Key = "ModMenu_AT_Sniper_Spd", UI = AliasMap.Slider, Text = "      Speed Scope [100-Max]", ExpandHandle = "ModMenu_AT_Sniper_Ex", MinValue = 1, MaxValue = 100, min = 1, max = 100, GetFunc = function() return _G.GTLMODState.CustomTextData.AimTouchSniperSpeed or 79 end, SetFunc = function(c,v) _G.GTLMODState.CustomTextData.AimTouchSniperSpeed = v return true end },
+            { Key = "ModMenu_AT_Sniper_FOV", UI = AliasMap.Slider, Text = "      FOV Range [60-70]", ExpandHandle = "ModMenu_AT_Sniper_Ex", MinValue = 1, MaxValue = 100, min = 1, max = 100, GetFunc = function() return _G.GTLMODState.CustomTextData.AimTouchSniperFOV or 72 end, SetFunc = function(c,v) _G.GTLMODState.CustomTextData.AimTouchSniperFOV = v return true end },
+            { Key = "ModMenu_AT_Sniper_Dist", UI = AliasMap.Slider, Text = "      Distance [100-Max]", ExpandHandle = "ModMenu_AT_Sniper_Ex", MinValue = 1, MaxValue = 100, min = 1, max = 100, GetFunc = function() return math.floor((_G.GTLMODState.CustomTextData.AimTouchSniperDist or 400) / 5) end, SetFunc = function(c,v) _G.GTLMODState.CustomTextData.AimTouchSniperDist = v * 5 return true end },
+            { Key = "ModMenu_AT_Sniper_Pred", UI = AliasMap.Slider, Text = "      Movement Prediction (0-100)", ExpandHandle = "ModMenu_AT_Sniper_Ex", MinValue = 0, MaxValue = 100, min = 0, max = 100, GetFunc = function() return _G.GTLMODState.CustomTextData.AimTouchSniperPred or 62 end, SetFunc = function(c,v) _G.GTLMODState.CustomTextData.AimTouchSniperPred = v return true end },
+            { Key = "ModMenu_AT_Debug", UI = AliasMap.Switcher, Text = "      Aim Debug Text (for fixing)", ExpandHandle = "ModMenu_AT_Ex", GetFunc = function() return _G.GTLMODConfig.AimDebug end, SetFunc = function(c,v) _G.GTLMODConfig.AimDebug = v return true end },
         }
 
         local StackCombatGraphic = {
@@ -4471,27 +4574,71 @@ _G.AimTouch = function()
     if isShotgun and currentAmmo <= 0 then _G.GTLMODState.AimLastFail = "shotgun no ammo"; return end
 
     local cond = 2
+    local prioMode = 1
     local boneIdx = 1
     local speedVal = 50
     local fovVal = 30
     local maxDistMeters = 50
-    local useVisCheck = _G.GTLMODConfig.AimTouchVisCheck
-    local igKnock = _G.GTLMODConfig.AimTouchIgKnock
-    local igBot = _G.GTLMODConfig.AimTouchIgBot
+    local useVisCheck = false
+    local igKnock = false
+    local igBot = false
+    local predVal = 0
+    local recoilCompVal = 0
 
-    if isShotgun then
-        cond = 2; boneIdx = 2; speedVal = 90; fovVal = 32; maxDistMeters = 30
+    if isShotgun and _G.GTLMODConfig.AimTouchSG then
+        cond = _G.GTLMODState.CustomTextData.AimTouchSGCond or 2
+        if _G.GTLMODConfig.AimTouchSGAutoFire then cond = 2 end
+        if cond == 1 and not isFiring then _G.GTLMODState.AimLastFail = "not firing"; return end
+        prioMode = _G.GTLMODState.CustomTextData.AimTouchSGPrio or 1
+        boneIdx = _G.GTLMODState.CustomTextData.AimTouchSGBone or 2
+        speedVal = _G.GTLMODState.CustomTextData.AimTouchSGSpeed or 80
+        fovVal = _G.GTLMODState.CustomTextData.AimTouchSGFOV or 40
+        maxDistMeters = _G.GTLMODState.CustomTextData.AimTouchSGDist or 30
+        useVisCheck = _G.GTLMODConfig.AimTouchSGVisCheck
+        igKnock = _G.GTLMODConfig.AimTouchSGIgKnock
+        igBot = _G.GTLMODConfig.AimTouchSGIgBot
     elseif isADS then
-        if isSniper then
-            cond = 2; boneIdx = 1; speedVal = 85; fovVal = 28; maxDistMeters = 400
+        if isSniper and _G.GTLMODConfig.AimTouchScopeSniper then
+            cond = _G.GTLMODState.CustomTextData.AimTouchSniperCond or 2
+            if cond == 1 and not isFiring then _G.GTLMODState.AimLastFail = "not firing"; return end
+            prioMode = _G.GTLMODState.CustomTextData.AimTouchSniperPrio or 1
+            boneIdx = _G.GTLMODState.CustomTextData.AimTouchSniperBone or 1
+            speedVal = _G.GTLMODState.CustomTextData.AimTouchSniperSpeed or 79
+            fovVal = _G.GTLMODState.CustomTextData.AimTouchSniperFOV or 72
+            maxDistMeters = _G.GTLMODState.CustomTextData.AimTouchSniperDist or 400
+            useVisCheck = _G.GTLMODConfig.AimTouchSniperVisCheck
+            igKnock = _G.GTLMODConfig.AimTouchSniperIgKnock
+            igBot = _G.GTLMODConfig.AimTouchSniperIgBot
+            predVal = _G.GTLMODState.CustomTextData.AimTouchSniperPred or 62
+        elseif _G.GTLMODConfig.AimTouchScopeAll then
+            cond = _G.GTLMODState.CustomTextData.AimTouchScopeCond or 1
+            if cond == 1 and not isFiring then _G.GTLMODState.AimLastFail = "not firing"; return end
+            prioMode = _G.GTLMODState.CustomTextData.AimTouchScopePrio or 1
+            boneIdx = _G.GTLMODState.CustomTextData.AimTouchScopeBone or 1
+            speedVal = _G.GTLMODState.CustomTextData.AimTouchScopeSpeed or 100
+            fovVal = _G.GTLMODState.CustomTextData.AimTouchScopeFOV or 20
+            maxDistMeters = _G.GTLMODState.CustomTextData.AimTouchScopeDist or 300
+            useVisCheck = _G.GTLMODConfig.AimTouchScopeVisCheck
+            igKnock = _G.GTLMODConfig.AimTouchScopeIgKnock
+            igBot = _G.GTLMODConfig.AimTouchScopeIgBot
+            predVal = _G.GTLMODState.CustomTextData.AimTouchScopePred or 24
+            recoilCompVal = _G.GTLMODState.CustomTextData.AimTouchScopeRecoil or 16
         else
-            cond = 1; boneIdx = 2; speedVal = 85; fovVal = 28; maxDistMeters = 300
+            _G.GTLMODState.AimLastFail = "scope mode disabled"; return
         end
     else
-        cond = 1; boneIdx = 1; speedVal = 85; fovVal = 28; maxDistMeters = 250
+        if not _G.GTLMODConfig.AimTouchHipfire then _G.GTLMODState.AimLastFail = "hip mode disabled"; return end
+        cond = _G.GTLMODState.CustomTextData.AimTouchHipCond or 1
+        if cond == 1 and not isFiring then _G.GTLMODState.AimLastFail = "not firing"; return end
+        prioMode = _G.GTLMODState.CustomTextData.AimTouchHipPrio or 1
+        boneIdx = _G.GTLMODState.CustomTextData.AimTouchHipBone or 2
+        speedVal = _G.GTLMODState.CustomTextData.AimTouchHipSpeed or 100
+        fovVal = _G.GTLMODState.CustomTextData.AimTouchHipFOV or 30
+        maxDistMeters = _G.GTLMODState.CustomTextData.AimTouchHipDist or 250
+        useVisCheck = _G.GTLMODConfig.AimTouchHipVisCheck
+        igKnock = _G.GTLMODConfig.AimTouchHipIgKnock
+        igBot = _G.GTLMODConfig.AimTouchHipIgBot
     end
-
-    if cond == 1 and not isFiring then _G.GTLMODState.AimLastFail = "not firing"; return end
 
     local currentMaxDist = maxDistMeters * 100
     local enemies = _G.GetEnemyTargetsFromActors(currentMaxDist)
@@ -4593,8 +4740,19 @@ _G.AimTouch = function()
                         local dy = screen.Y - centerY
                         local distScreen = math.sqrt(dx*dx + dy*dy)
                         if distScreen <= FOV_RADIUS then
-                            if distScreen < bestScore then
-                                bestScore = distScreen
+                            local currentScore = distScreen
+                            if prioMode == 2 then
+                                pcall(function() currentScore = player:GetDistanceTo(target) end)
+                            elseif prioMode == 3 then
+                                currentScore = target.Health or 100
+                            elseif prioMode == 4 then
+                                local hp = target.Health or 100
+                                local maxhp = target.HealthMax or 100
+                                if maxhp <= 0 then maxhp = 100 end
+                                currentScore = hp / maxhp
+                            end
+                            if currentScore < bestScore then
+                                bestScore = currentScore
                                 bestTarget = target
                             end
                         end
@@ -4609,6 +4767,19 @@ _G.AimTouch = function()
     local fallbackZ2 = (boneIdx == 1) and 70 or (boneIdx == 2) and 40 or (boneIdx == 3) and 20 or 0
     local finalBonePos = GetTargetBonePos(bestTarget, selBoneName, fallbackZ2)
     if not finalBonePos or (finalBonePos.X == 0 and finalBonePos.Y == 0) then _G.GTLMODState.AimLastFail = "no final bone pos"; return end
+
+    if predVal > 0 then
+        pcall(function()
+            local tVelocity = nil
+            if type(bestTarget.GetVelocity) == "function" then tVelocity = bestTarget:GetVelocity() end
+            if tVelocity and (tVelocity.X ~= 0 or tVelocity.Y ~= 0) then
+                local distToEnemy = player:GetDistanceTo(bestTarget) / 100.0
+                local ToF = (distToEnemy / 800.0) * (predVal / 50.0)
+                finalBonePos.X = finalBonePos.X + (tVelocity.X * ToF)
+                finalBonePos.Y = finalBonePos.Y + (tVelocity.Y * ToF)
+            end
+        end)
+    end
 
     local rot = KismetMathLibrary.FindLookAtRotation(camLoc, finalBonePos)
     if not rot then _G.GTLMODState.AimLastFail = "no rot"; return end
@@ -4633,10 +4804,13 @@ _G.AimTouch = function()
     if deltaPitch > 180 then deltaPitch = deltaPitch - 360 end
     if deltaPitch < -180 then deltaPitch = deltaPitch + 360 end
 
-    local smoothFactor = (speedVal >= 100) and 1.0 or math.max(0.01, (speedVal / 100.0) * 0.35)
+    local smoothFactor = (speedVal >= 100) and 1.0 or math.max(0.01, (speedVal / 100.0) * 0.30)
 
     local finalPitch = currentRot.Pitch + (deltaPitch * smoothFactor)
     local finalYaw = currentRot.Yaw + (deltaYaw * smoothFactor)
+    if recoilCompVal > 0 and isFiring then
+        finalPitch = finalPitch - ((recoilCompVal / 50.0) * 1.5)
+    end
     local finalRot = { Pitch = finalPitch, Yaw = finalYaw, Roll = 0 }
 
     local okRot = pcall(function() pc:SetControlRotation(finalRot, "AimTouch") end)
@@ -4646,7 +4820,7 @@ _G.AimTouch = function()
 
     _G.GTLMODState.AimLastFail = "OK"
 
-    if isShotgun then
+    if isShotgun and _G.GTLMODConfig.AimTouchSGAutoFire then
         pcall(function()
             local distToTarget = player:GetDistanceTo(bestTarget) / 100
             if distToTarget <= maxDistMeters then
@@ -4669,9 +4843,8 @@ end
 local function MainLoop()
     if isExpired or not SPG1LicenseActive() then return end
 
-    if _G.GTLMODState.CustomTextData == nil then
-        _G.GTLMODState.CustomTextData = { OuterSpeed = 10, InnerSpeed = 10, HRecoil = 0.3, VRecoil = 0.3, IpadViewFOV = 120 }
-    end
+    if type(_G.GTLMODState.CustomTextData) ~= "table" then _G.GTLMODState.CustomTextData = {} end
+    if _G.GTLMODApplyAimDefaults then _G.GTLMODApplyAimDefaults(false) end
 
     local pc = GameplayData.GetPlayerController()
     local localPlayer = nil
@@ -4999,8 +5172,8 @@ end
 
 -- ====================================================================
 -- [SNAP LINE] Solid canvas line: screen TOP-CENTER -> enemy HEAD
--- visible=GREEN, invisible=RED, knock=WHITE, bot=YELLOW
--- Self-contained, low-device friendly (cached canvas/visibility/bot)
+-- visible=GREEN, invisible=RED, knock=WHITE (one line per enemy)
+-- Self-contained, low-device friendly (cached canvas/visibility)
 -- ====================================================================
 do
     local SL = {
@@ -5016,7 +5189,6 @@ do
         SX = 1, SY = 1, OX = 0, OY = 0,
     }
     local SLVis = setmetatable({}, { __mode = "k" })
-    local SLBot = setmetatable({}, { __mode = "k" })
 
     local SL_FVector2D = rawget(_G, "FVector2D") or import("Vector2D")
     local SL_FLinearColor = rawget(_G, "FLinearColor") or import("LinearColor")
@@ -5215,7 +5387,6 @@ do
         end
         SL.Count = 0
         for k in pairs(SLVis) do SLVis[k] = nil end
-        for k in pairs(SLBot) do SLBot[k] = nil end
     end
 
     local function SLVisible(pc, enemy, t)
@@ -5228,23 +5399,6 @@ do
             if type(pc.LineOfSightTo) == "function" then v = (pc:LineOfSightTo(enemy) == true) end
         end)
         SLVis[enemy] = { v = v, t = t }
-        return v
-    end
-
-    local function SLIsBot(enemy, t)
-        local c = SLBot[enemy]
-        if c and (t - c.t) < 2.0 then return c.v end
-        local v = false
-        pcall(function()
-            local r = nil
-            if CounterDetectBot then r = CounterDetectBot(enemy) end
-            if r == true then
-                v = true
-            elseif r == nil and Game and type(Game.IsAI) == "function" then
-                v = (Game:IsAI(enemy) == true)
-            end
-        end)
-        SLBot[enemy] = { v = v, t = t }
         return v
     end
 
@@ -5391,6 +5545,7 @@ do
 
         local list = SLGetCharacters()
         local seen = {}
+        local seenActors = {}
         local count = 0
         local anyCreated = false
         local maxLines = low and 10 or SL.MaxLines
@@ -5433,16 +5588,17 @@ do
                     if not ok or not s or s.X <= 0 or s.Y <= 0 then return end
 
                     local key = SLKey(enemy)
+                    local actorId = tostring(enemy)
+                    if seen[key] or seenActors[actorId] then return end
                     seen[key] = true
+                    seenActors[actorId] = true
 
-                    local isBot = SLIsBot(enemy, t)
                     local visible = SLVisible(pc, enemy, t)
 
+                    -- ONE color per enemy: visible=GREEN, hidden=RED, knocked=WHITE
                     local col
                     if knocked then
                         col = SLColor(1.0, 1.0, 1.0, 0.95)
-                    elseif isBot then
-                        col = SLColor(1.0, 0.85, 0.0, 0.95)
                     elseif visible then
                         col = SLColor(0.0, 1.0, 0.0, 0.90)
                     else
@@ -5554,7 +5710,7 @@ local function ESPLineTickLoop()
     if isExpired then return end
     if myToken ~= _G.GTLMODState.LoopToken then return end
     local licensed = SPG1LicenseActive()
-    local active = licensed and _G.GTLMODConfig.EspLine and ESPLine.Active
+    local active = licensed and _G.GTLMODConfig.EspLine and not _G.GTLMODConfig.SnapLine and ESPLine.Active
     if active then
         pcall(ESPLine.ScanAndUpdate)
     elseif ESPLine.Active and not licensed then
@@ -5648,14 +5804,16 @@ local function ShowGTLMODVIPMenu()
         local Msg = require("client.slua.logic.common.logic_common_msg_box")
         if not Msg or not Msg.Show then return end
         local function Step_Final()
-            Msg.Show(1, "WELCOME TO VIP MOD MENU PAK LUA. OWNER @SohailPG1 WHATSAPP +923112521545!!",
+            Msg.Show(1, "VIP PREMIUM FILE BY @SohailPG1",
+                "WELCOME TO VIP MOD MENU PAK LUA.\nOWNER @SohailPG1\nWHATSAPP +923112521545!!",
                 function() local Web = require("client.slua.logic.url.logic_webview_sdk"); if Web and Web.OpenURL then Web:OpenURL("https://t.me/SohailPG1") end end,
                 function() end, "JOIN", "CLOSE")
             _G.GTLMODState.MenuStep = 99
             _G.GTLMODMenuAlreadyShown = true
         end
         local function Step_Welcome()
-            Msg.Show(1, "PLAY SAFE STAY SAFE. KILL LIMIT 12 TO 15 LIKE PRO PLAYER. DON'T PLAY LIKE DOGS LOL",
+            Msg.Show(1, "VIP PREMIUM FILE BY @SohailPG1",
+                "PLAY SAFE STAY SAFE.\nKILL LIMIT 12 TO 15 LIKE PRO PLAYER.\nDON'T PLAY LIKE DOGS LOL",
                 function()
                     _G.InitModMenuTab()
                     Notify("VIP MOD MENU BY @SohailPG1")
@@ -5697,7 +5855,7 @@ local function InitAllModSystems()
         if _G.StartBypass_VIP_v3 then _G.StartBypass_VIP_v3() end
         if _G.InitializeAutoHeadHooks then _G.InitializeAutoHeadHooks() end
         if _G.InitModMenuTab then _G.InitModMenuTab() end
-        if _G.ESPLine and _G.GTLMODConfig.EspLine then _G.ESPLine.Start() end
+        if _G.ESPLine and _G.GTLMODConfig.EspLine and not _G.GTLMODConfig.SnapLine then _G.ESPLine.Start() end
         if _G.GTLMODConfig.WallhackSmart and _G.StartNewWallhack then _G.StartNewWallhack() end
     end)
     pcall(function()
@@ -5725,7 +5883,7 @@ local function LicenseTick()
     local active = type(L) == "table" and L:IsActive() == true
     if active and _G.GTLMODState.LicensedStarted then
         pcall(function()
-            if _G.GTLMODConfig.EspLine and _G.ESPLine and not _G.ESPLine.Active then
+            if _G.GTLMODConfig.EspLine and not _G.GTLMODConfig.SnapLine and _G.ESPLine and not _G.ESPLine.Active then
                 _G.ESPLine.Start()
             end
         end)
